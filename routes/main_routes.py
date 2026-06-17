@@ -243,6 +243,19 @@ def assign_mission(mission_id: int, body: AssignMission, db: Session = Depends(g
     )
     return {"message": "Mission assigned and email sent"}
 
+@missions_router.delete("/{mission_id}/assign/{influencer_id}")
+def unassign_mission(mission_id: int, influencer_id: int, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    assignment = db.query(MissionAssignment).filter(
+        MissionAssignment.mission_id == mission_id,
+        MissionAssignment.influencer_id == influencer_id
+    ).first()
+    if not assignment:
+        raise HTTPException(404, "Assignment not found")
+    
+    db.delete(assignment)
+    db.commit()
+    return {"message": "Mission unassigned"}
+
 @missions_router.post("/{mission_id}/submit")
 def submit_mission(
     mission_id: int,
