@@ -104,7 +104,7 @@ jobs:
               --name ${{ env.CONTAINER_NAME }} \
               --restart unless-stopped \
               -p ${{ env.PORT }}:${{ env.PORT }} \
-              --env-file /root/Phase-1/AGENT_11/agent11_be/.env \
+              --env-file /root/phase-1/agent_11/agent11_be/.env \
               ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:deploy-1
 
             echo "Checking container status..."
