@@ -104,6 +104,31 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+class StripApiPrefixMiddleware:
+    """Allow /api/* requests when a reverse proxy forwards without stripping /api."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") in ("http", "websocket"):
+            path = scope.get("path", "")
+            if path == "/api" or path.startswith("/api/"):
+                updates = {"path": "/" if path == "/api" else path[4:]}
+                raw_path = scope.get("raw_path")
+                if isinstance(raw_path, (bytes, bytearray)):
+                    if raw_path == b"/api":
+                        updates["raw_path"] = b"/"
+                    elif raw_path.startswith(b"/api/"):
+                        updates["raw_path"] = raw_path[4:]
+                scope = {**scope, **updates}
+        await self.app(scope, receive, send)
+
+
+# Registered after CORS so it executes first on incoming requests
+app.add_middleware(StripApiPrefixMiddleware)
+
 # ── Static uploads ────────────────────────────────────────────────────────────
 os.makedirs("uploads", exist_ok=True)
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
