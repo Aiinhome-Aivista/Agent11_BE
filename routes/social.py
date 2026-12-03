@@ -1,8 +1,10 @@
+# pyrefly: ignore [missing-import]
 from fastapi import APIRouter, Depends, HTTPException, Body
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime, timezone
+import logging
 
 from core.database import get_db
 from core.security import get_current_user
@@ -14,6 +16,7 @@ from agents.social_api import (
 )
 
 router = APIRouter(prefix="/social", tags=["Social Media"])
+logger = logging.getLogger(__name__)
 
 class ConnectSocialRequest(BaseModel):
     platform: str            # instagram | youtube | facebook
@@ -70,6 +73,7 @@ async def connect_social_account(
     except HTTPException:
         raise
     except Exception as e:
+        logger.error("Social API fetch failed (%s): %s", platform, e)
         raise HTTPException(status_code=502, detail=f"API fetch failed: {str(e)}")
 
     # Upsert social account record
@@ -145,6 +149,7 @@ async def refresh_social_stats(
             if acct.access_token and acct.platform_user_id:
                 stats = await get_facebook_page_stats(acct.platform_user_id, acct.access_token)
     except Exception as e:
+        logger.error("Social API refresh failed (%s): %s", platform, e)
         raise HTTPException(status_code=502, detail=f"Refresh failed: {str(e)}")
 
     if stats:

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime, timezone
-import os, uuid, aiofiles
+import os, uuid, aiofiles, logging
 from agents.ai_agents import run_fraud_analysis, predict_roi, rag_chat, score_influencer_for_campaign, score_kyc_document, generate_post_insights, score_document_relevance
 
 from core.database import get_db
@@ -31,6 +31,7 @@ from rag.chroma_store import upsert_document, query_knowledge, get_collection_st
 from agents.social_api import calculate_fraud_score
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 # ═══ CAMPAIGNS ═══════════════════════════════════════════════════════════════
 
@@ -642,6 +643,7 @@ async def upload_kyc(
     try:
         ciphertext = encrypt_bytes(plaintext, password, current_user.kyc_encryption_salt)
     except Exception as e:
+        logger.exception("KYC encryption failed for user_id=%s", current_user.id)
         raise HTTPException(500, f"Encryption failed: {e}")
 
     original_ext = os.path.splitext(file.filename or "")[1] or ".bin"
@@ -829,6 +831,7 @@ def view_kyc_document(
     try:
         if is_encrypted:
             if not owner.kyc_encryption_salt:
+                logger.error("Missing KYC encryption salt for user_id=%s", owner.id)
                 raise HTTPException(500, "Missing encryption salt for this user")
             plaintext = decrypt_file_to_bytes(
                 doc.file_path, body.password, owner.kyc_encryption_salt
@@ -847,6 +850,7 @@ def view_kyc_document(
             "since this document was uploaded. They will need to re-upload it.",
         )
     except Exception as e:
+        logger.exception("KYC decryption failed for doc_id=%s", doc_id)
         raise HTTPException(500, f"Decryption failed: {e}")
 
     # Figure out a MIME type from the *original* extension. The stored

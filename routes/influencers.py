@@ -49,24 +49,39 @@ def list_influencers(
     total = query.count()
     rows = query.offset(skip).limit(limit).all()
 
+    user_ids = [user.id for user, _ in rows]
+    socials_by_user: dict[int, list[SocialAccount]] = {}
+    if user_ids:
+        for social in (
+            db.query(SocialAccount)
+            .filter(SocialAccount.user_id.in_(user_ids))
+            .all()
+        ):
+            socials_by_user.setdefault(social.user_id, []).append(social)
+
+    needs_commit = False
     result = []
     for user, profile in rows:
-        socials = db.query(SocialAccount).filter(SocialAccount.user_id == user.id).all()
-        
-        # Dynamically calculate if profile has 0
-        total_followers = profile.total_followers
-        avg_engagement = profile.avg_engagement_rate
-        
+        socials = socials_by_user.get(user.id, [])
+
+        # Dynamically calculate if profile still has 0
+        total_followers = profile.total_followers or 0
+        avg_engagement = profile.avg_engagement_rate or 0.0
+
         if total_followers == 0 and socials:
-            total_followers = sum(s.followers_count or 0 for s in socials)
-            profile.total_followers = total_followers
+            calculated_followers = sum(s.followers_count or 0 for s in socials)
+            if calculated_followers > 0:
+                total_followers = calculated_followers
+                profile.total_followers = calculated_followers
+                needs_commit = True
 
         if avg_engagement == 0 and socials:
             rates = [s.engagement_rate for s in socials if s.engagement_rate is not None]
-            avg_engagement = sum(rates) / len(rates) if rates else 0.0
-            profile.avg_engagement_rate = avg_engagement
-
-        db.commit()
+            calculated_engagement = sum(rates) / len(rates) if rates else 0.0
+            if calculated_engagement > 0:
+                avg_engagement = calculated_engagement
+                profile.avg_engagement_rate = calculated_engagement
+                needs_commit = True
 
         result.append({
             "id": user.id,
@@ -94,6 +109,10 @@ def list_influencers(
                 for s in socials
             ],
         })
+
+    if needs_commit:
+        db.commit()
+
     return {"total": total, "influencers": result}
 
 @router.get("/{influencer_id}")

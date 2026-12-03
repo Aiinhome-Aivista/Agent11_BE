@@ -1,10 +1,14 @@
+# pyrefly: ignore [missing-import]
 from fastapi import APIRouter, Depends, HTTPException, status
+# pyrefly: ignore [missing-import]
 from fastapi.security import OAuth2PasswordRequestForm
+# pyrefly: ignore [missing-import]
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, EmailStr
 from typing import Optional, List
 from datetime import datetime
+import logging
 
 from core.database import get_db
 from core.security import hash_password, verify_password, create_access_token, get_current_user
@@ -15,6 +19,7 @@ from agents.social_api import exchange_instagram_code, get_instagram_oauth_url
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 class RegisterRequest(BaseModel):
     email: EmailStr
@@ -139,4 +144,5 @@ async def instagram_oauth_callback(
             "expires_in_seconds": result.get("expires_in"),
         }
     except Exception as e:
+        logger.error("Instagram OAuth exchange failed: %s", e)
         raise HTTPException(status_code=400, detail=f"OAuth exchange failed: {str(e)}")

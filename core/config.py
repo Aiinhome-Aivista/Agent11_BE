@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     # App
     FRONTEND_URL: str = "http://localhost:5173"
     APP_ENV: str = "development"
+    SQL_ECHO: bool = False
 
     class Config:
         env_file = ".env"

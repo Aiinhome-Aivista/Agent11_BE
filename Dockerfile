@@ -14,10 +14,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 
-# Expose port 3030
+# Expose port 3060
 EXPOSE 3060
 
 # Command to run the application
-CMD ["python", "main.py"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "3060"]
 
 

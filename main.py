@@ -3,8 +3,13 @@ InfluenceAI — FastAPI Backend Entry Point
 Run: uvicorn main:app --reload --port 8000
 Docs: http://localhost:8000/docs
 """
-from fastapi import FastAPI
+# pyrefly: ignore [missing-import]
+from fastapi import FastAPI, Request
+# pyrefly: ignore [missing-import]
 from fastapi.middleware.cors import CORSMiddleware
+# pyrefly: ignore [missing-import]
+from fastapi.responses import JSONResponse
+# pyrefly: ignore [missing-import]
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 import logging
@@ -23,9 +28,47 @@ from routes.main_routes import (
 )
 from rag.chroma_store import seed_knowledge_base
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 settings = get_settings()
+
+
+def configure_logging() -> None:
+    """Show only essential app logs, requests, warnings, and errors in terminal."""
+    logging.basicConfig(
+        level=logging.WARNING,
+        format="%(asctime)s | %(levelname)-7s | %(name)s: %(message)s",
+        datefmt="%H:%M:%S",
+        force=True,
+    )
+
+    # Keep application lifecycle/action logs at INFO
+    for app_logger in ("main", "__main__", "core", "agents", "rag", "routes"):
+        logging.getLogger(app_logger).setLevel(logging.INFO)
+
+    # Suppress verbose INFO chatter from third-party libraries (warnings/errors still show)
+    for noisy_logger in (
+        "sqlalchemy.engine",
+        "sqlalchemy.pool",
+        "sqlalchemy.orm",
+        "httpx",
+        "httpcore",
+        "chromadb",
+        "onnxruntime",
+        "huggingface_hub",
+        "urllib3",
+        "passlib",
+        "watchfiles",
+    ):
+        logging.getLogger(noisy_logger).setLevel(logging.WARNING)
+
+    # If SQL_ECHO is explicitly enabled for debugging, prevent duplicate output
+    if settings.SQL_ECHO:
+        sql_logger = logging.getLogger("sqlalchemy.engine.Engine")
+        sql_logger.setLevel(logging.INFO)
+        sql_logger.propagate = False
+
+
+configure_logging()
+logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -77,6 +120,12 @@ app.include_router(kyc_router)
 app.include_router(payouts_router)
 app.include_router(rag_router)
 app.include_router(notifications_router)
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+
 
 @app.get("/health")
 def health():

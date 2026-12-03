@@ -11,7 +11,7 @@ engine = create_engine(
     pool_recycle=3600,
     pool_size=10,
     max_overflow=20,
-    echo=settings.APP_ENV == "development",
+    echo=settings.SQL_ECHO,
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
