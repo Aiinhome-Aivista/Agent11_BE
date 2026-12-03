@@ -52,6 +52,8 @@ jobs:
         with:
           context: .
           push: true
+          provenance: false
+          sbom: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -86,6 +88,9 @@ jobs:
               -u "${{ github.actor }}" \
               --password-stdin
 
+            echo "Cleaning dangling images..."
+            docker image prune -f || true
+
             echo "Pulling latest Docker image..."
 
             docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:deploy-1
@@ -108,12 +113,11 @@ jobs:
               ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:deploy-1
 
             echo "Checking container status..."
-
+            sleep 3
             docker ps --filter "name=${{ env.CONTAINER_NAME }}"
+            docker logs --tail 20 ${{ env.CONTAINER_NAME }} || true
 
             echo "======================================"
             echo "Deployment completed successfully!"
             echo "======================================"
-
-            docker image prune -f
 
